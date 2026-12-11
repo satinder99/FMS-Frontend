@@ -5,6 +5,7 @@ import AsyncState from '../../components/common/AsyncState';
 import CheckpointTimeline from '../../components/trips/CheckpointTimeline';
 import DriverCheckpointStepper from '../../components/trips/DriverCheckpointStepper';
 import DriverStepActions from '../../components/trips/DriverStepActions';
+import ItineraryPanel from '../../components/trips/ItineraryPanel';
 import OrderResponseCard from '../../components/trips/OrderResponseCard';
 import StepDocuments from '../../components/trips/StepDocuments';
 import TripMeta from '../../components/trips/TripMeta';
@@ -21,8 +22,14 @@ export default function DriverDashboardPage() {
 
   const all = data ?? [];
   // Orders the driver has not answered yet: shown as a small card with Accept / Deny, grouped per order, no steps.
+  // A brand-new order is answered with ONE tap for all its waiting rides. A ride added later to an order the driver already
+  // accepted (a return ride, or a replacement) gets its own card and its own answer.
   const unanswered = all.filter((t) => t.acceptance === 'pending');
-  const pendingOrders = [...new Set(unanswered.map((t) => t.orderId))].map((id) => unanswered.filter((t) => t.orderId === id));
+  const accepted = new Set(all.filter((t) => t.acceptance === 'accepted').map((t) => t.orderId));
+  const cards = [...new Set(unanswered.map((t) => t.orderId))].flatMap((id) => {
+    const waiting = unanswered.filter((t) => t.orderId === id);
+    return accepted.has(id) ? waiting.map((t) => ({ key: `leg-${t.id}`, trips: [t], addedLater: true })) : [{ key: `order-${id}`, trips: waiting, addedLater: false }];
+  });
   const trips = all.filter((t) => t.acceptance !== 'pending');
   const active = trips.find((t) => t.status === 'in_progress') ?? trips.find((t) => t.status === 'assigned');
   const upcoming = trips.filter((t) => t.id !== active?.id && t.status !== 'completed');
@@ -33,12 +40,12 @@ export default function DriverDashboardPage() {
       <h1 className="text-2xl font-semibold tracking-tight">{user ? `Hi ${user.first_name}` : 'My trips'}</h1>
 
       <AsyncState loading={loading} error={error} hasData={!!data} onRetry={() => void reload()}>
-        {pendingOrders.map((order) => (
-          <OrderResponseCard key={order[0].orderId} trips={order} onAnswered={reload} />
+        {cards.map((c) => (
+          <OrderResponseCard key={c.key} trips={c.trips} addedLater={c.addedLater} onAnswered={reload} />
         ))}
 
         {!active ? (
-          pendingOrders.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
+          cards.length === 0 && <p className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-600">
             No trips assigned to you right now. Your dispatcher will assign one soon.
           </p>
         ) : (
@@ -50,6 +57,7 @@ export default function DriverDashboardPage() {
               <p className="text-sm text-slate-500">Pickup {formatDateTime(active.scheduledPickup)}</p>
             </div>
             <TripMeta trip={active} />
+            <div className="mt-4"><ItineraryPanel trip={active} /></div>
             <hr className="my-5 border-slate-200" />
             {/* key: start from the right step whenever the trip changes */}
             <DriverCheckpointStepper key={active.id} trip={active} onChanged={reload} />
@@ -74,6 +82,7 @@ export default function DriverDashboardPage() {
                   <p className="text-sm text-slate-600">
                     Truck <span className="tabular-nums">{trip.truckNumber}</span> · Trailer{' '}
                     <span className="tabular-nums">{trip.trailerNumber}</span> · {trip.checkpoints.length} steps
+                    {trip.probill ? ` · Probill ${trip.probill}` : ''}
                   </p>
                 </li>
               ))}

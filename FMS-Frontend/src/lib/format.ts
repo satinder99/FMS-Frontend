@@ -1,4 +1,4 @@
-// [FRONTEND · React] src/lib/format.ts   (YOUR EXISTING FILE: step time helpers were added at the bottom)
+// [FRONTEND · React] src/lib/format.ts   (YOUR EXISTING FILE: step time helpers and the Eastern-time helpers were added at the bottom)
 const dateTime = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -68,4 +68,27 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// ---- itinerary times -------------------------------------------------------------------------------
+// Itinerary times (delivery appointment ...) are ALWAYS Eastern time, whatever the viewer's clock says.
+const eastern = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Toronto',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+/** "Tue, Oct 20, 7:00 AM ET" from a real moment (ISO). */
+export const formatEastern = (iso: string | null): string => (iso ? `${eastern.format(new Date(iso))} ET` : '—');
+
+/** "2026-10-20 07:00" (an Eastern clock time stored as text in the itinerary) -> "Oct 20, 7:00 AM ET". */
+export function formatEasternLabel(label: string | null): string {
+  const m = label ? /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(label) : null;
+  if (!m) return '—';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]));
+  const text = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(d);
+  return `${text} ET`;
 }

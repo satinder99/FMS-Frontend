@@ -12,9 +12,10 @@ import DispatcherStepActions from '../../components/trips/DispatcherStepActions'
 import EditAccessPanel from '../../components/trips/EditAccessPanel';
 import StepDocuments from '../../components/trips/StepDocuments';
 import TripDocumentsBar from '../../components/trips/TripDocumentsBar';
+import ItineraryPanel from '../../components/trips/ItineraryPanel';
 import TripMeta from '../../components/trips/TripMeta';
 import { useApiData } from '../../hooks/useApiData';
-import { dispatcherApi } from '../../lib/fleetApi';
+import { dispatcherApi, dispatcherMail, errorMessage } from '../../lib/fleetApi';
 import { formatDateTime } from '../../lib/format';
 import { DIRECTION_LABEL, DIRECTION_ROUTE, cancelledByLabel } from '../../lib/rides';
 import type { EditRequestContext } from '../../types/trips';
@@ -30,7 +31,7 @@ export default function RideDetailPage() {
   const trip = data?.trip;
   const cancelled = trip?.status === 'cancelled';
   const waiting = trip?.acceptance === 'pending' && !cancelled;
-  const other = data?.legs.find((l) => l.id !== trip?.id);
+  const others = data?.legs.filter((l) => l.id !== trip?.id) ?? [];
 
   function handleRequestAccess(context: EditRequestContext) {
     setRequestContext(context);
@@ -71,12 +72,27 @@ export default function RideDetailPage() {
                   <span aria-hidden="true">·</span>
                   <span>Order {trip.orderReference}</span>
                 </p>
-                {other && (
+                {others.length > 0 && (
                   <p className="text-sm">
-                    Other part of this order:{' '}
-                    <Link to={`/dispatcher/rides/${other.id}`} className="text-sky-700 underline-offset-2 hover:underline">
-                      {DIRECTION_LABEL[other.direction]} {other.reference} ({STATUS_LABEL[other.status]})
-                    </Link>
+                    Other part{others.length > 1 ? 's' : ''} of this order:{' '}
+                    {others.map((other, i) => (
+                      <span key={other.id}>
+                        {i > 0 && ', '}
+                        <Link to={`/dispatcher/rides/${other.id}`} className="text-sky-700 underline-offset-2 hover:underline">
+                          {DIRECTION_LABEL[other.direction]} {other.reference} ({STATUS_LABEL[other.status]})
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {trip.source === 'email' && trip.inboundEmailId && (
+                  <p className="text-sm">
+                    Created from an itinerary email.{' '}
+                    <Link to={`/dispatcher/emails/${trip.inboundEmailId}`} className="text-sky-700 underline-offset-2 hover:underline">Open the email</Link>
+                    {' · '}
+                    <button type="button" onClick={() => void dispatcherMail.openPdf(trip.inboundEmailId!).catch((e: unknown) => window.alert(errorMessage(e)))} className="text-sky-700 underline-offset-2 hover:underline">
+                      View the itinerary PDF
+                    </button>
                   </p>
                 )}
               </div>
@@ -92,7 +108,7 @@ export default function RideDetailPage() {
             )}
             {waiting && (
               <p role="status" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                {trip.driverName} has not accepted this order yet. Steps can start only after the driver accepts.
+                {trip.driverName} has not accepted this ride yet. Steps can start only after the driver accepts.
               </p>
             )}
 
@@ -109,6 +125,7 @@ export default function RideDetailPage() {
                 <StageDots stages={trip.stages} muted={cancelled} />
               </div>
               <p className="text-sm text-slate-600">Pickup {formatDateTime(trip.scheduledPickup)}</p>
+              <ItineraryPanel trip={trip} />
               <TripDocumentsBar trip={trip} />
               <ProgressSegments trip={trip} />
               <CheckpointTimeline

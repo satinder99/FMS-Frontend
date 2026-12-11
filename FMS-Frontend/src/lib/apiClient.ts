@@ -1,4 +1,4 @@
-// [FRONTEND · React] src/lib/apiClient.ts   (YOUR EXISTING FILE: apiUpload and apiDownload were added at the bottom)
+// [FRONTEND · React] src/lib/apiClient.ts   (YOUR EXISTING FILE: apiUpload/apiDownload/apiOpen at the bottom; a failed refresh no longer logs out unless the login is really over)
 // lib/apiClient.ts — for AUTHENTICATED app endpoints (drivers, orders,
 // documents, etc. — everything behind requireAuth on the backend).
 //
@@ -16,6 +16,7 @@
 import { request, ApiError, API_BASE_URL } from './httpClient';
 import { authApi } from './authApi';
 import { getAuthState } from '../store/authStore';
+import { isSessionOver, withRefreshRetry } from './sessionErrors';
 
 // Dedupes concurrent 401s: if five requests fail at once because the
 // token just expired, this ensures only ONE /refresh call fires, and
@@ -26,15 +27,15 @@ let refreshPromise: Promise<string> | null = null;
 
 async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
-    refreshPromise = authApi
-      .refresh()
+    refreshPromise = withRefreshRetry(() => authApi.refresh())
       .then((res) => {
         getAuthState().setAccessToken(res.accessToken);
         return res.accessToken;
       })
       .catch((err) => {
-        // Refresh itself failed — the session is genuinely over.
-        getAuthState().clearSession();
+        // Only a clear "your login is over" answer ends the session. A server that is restarting, a dropped
+        // connection or a rate limit just makes THIS request fail; the login stays, and the next request tries again.
+        if (isSessionOver(err)) getAuthState().clearSession();
         throw err;
       })
       .finally(() => {
@@ -126,6 +127,22 @@ export async function apiDownload(path: string, filename: string): Promise<void>
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** GET a PDF and show it in a new browser tab (nothing is saved). The tab is opened first so pop-up blockers allow it. */
+export async function apiOpen(path: string): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const res = await authedFetch(path, { method: 'GET' });
+    if (!res.ok) throw await failureFrom(res);
+    const url = URL.createObjectURL(await res.blob());
+    if (tab) tab.location.href = url;
+    else window.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
 }
 
 // Re-exported for convenience so callers don't need two import lines.

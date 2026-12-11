@@ -17,12 +17,16 @@ import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import AdminEditRequestsPage from './pages/admin/AdminEditRequestsPage';
 import AdminNewOrganizationPage from './pages/admin/AdminNewOrganizationPage';
 import AdminOrganizationPage from './pages/admin/AdminOrganizationPage';
+import AdminOrgEmailsPage from './pages/admin/AdminOrgEmailsPage';
 import AdminPendingUsersPage from './pages/admin/AdminPendingUsersPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import ActiveRidesPage from './pages/dispatcher/ActiveRidesPage';
 import DispatcherDashboardPage from './pages/dispatcher/DispatcherDashboardPage';
 import DispatcherDriverPage from './pages/dispatcher/DispatcherDriverPage';
 import DriverPayRatesPage from './pages/dispatcher/DriverPayRatesPage';
+import EmailDetailPage from './pages/dispatcher/EmailDetailPage';
+import EmailInboxPage from './pages/dispatcher/EmailInboxPage';
+import EmailSetupPage from './pages/dispatcher/EmailSetupPage';
 import EquipmentPage from './pages/dispatcher/EquipmentPage';
 import NewTripPage from './pages/dispatcher/NewTripPage';
 import RideDetailPage from './pages/dispatcher/RideDetailPage';
@@ -54,6 +58,9 @@ export default function App() {
             <Route index element={<AdminDashboardPage />} />
             <Route path="organizations/new" element={<AdminNewOrganizationPage />} />
             <Route path="organizations/:orgId" element={<AdminOrganizationPage />} />
+            <Route path="organizations/:orgId/emails" element={<AdminOrgEmailsPage view="inbox" />} />
+            <Route path="organizations/:orgId/emails/:emailId" element={<AdminOrgEmailsPage view="detail" />} />
+            <Route path="organizations/:orgId/email-setup" element={<AdminOrgEmailsPage view="setup" />} />
             <Route path="edit-requests" element={<AdminEditRequestsPage />} />
             <Route path="pending" element={<AdminPendingUsersPage />} />
             <Route path="users" element={<AdminUsersPage />} />
@@ -69,6 +76,9 @@ export default function App() {
             <Route path="rides/:tripId" element={<RideDetailPage />} />
             <Route path="trips/new" element={<NewTripPage />} />
             <Route path="equipment" element={<EquipmentPage />} />
+            <Route path="emails" element={<EmailInboxPage />} />
+            <Route path="emails/setup" element={<EmailSetupPage />} />
+            <Route path="emails/:emailId" element={<EmailDetailPage />} />
           </Route>
         </Route>
 

@@ -35,6 +35,8 @@ function Legend() {
 function OrderBlock({ order, onChanged }: { order: ActiveOrder; onChanged: () => void | Promise<void> }) {
   const dot = TRUCK_DOT[order.truckState];
   const denied = order.response === 'denied';
+  const restAccepted = [order.outbound, order.inbound].some((t) => !!t && t.status !== 'cancelled' && t.acceptance === 'accepted');
+  const waitingLegs = [order.outbound, order.inbound].filter((t): t is NonNullable<typeof t> => !!t && t.status !== 'cancelled' && t.acceptance === 'pending');
   return (
     <section
       aria-label={`Truck ${order.truckNumber}, ${order.driver.name}`}
@@ -63,10 +65,15 @@ function OrderBlock({ order, onChanged }: { order: ActiveOrder; onChanged: () =>
           {order.denyReason ? <>: “{order.denyReason}”</> : '.'} Assign it to another driver from <Link to="/dispatcher/trips/new" className="underline">New order</Link>.
         </p>
       )}
-      {order.response === 'pending' && !denied && (
+      {!denied && waitingLegs.length > 0 && (
         <p className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Waiting for {order.driver.name} to accept. The driver sees only the route, truck, trailer and date until then.
+          {restAccepted
+            ? `Waiting for ${order.driver.name} to accept the ${waitingLegs[0].direction} ride. The rest of the order is already accepted.`
+            : `Waiting for ${order.driver.name} to accept. The driver sees only the route, truck, trailer and date until then.`}
         </p>
+      )}
+      {order.source === 'email' && (
+        <p className="mb-3 text-xs text-slate-500">Created from an itinerary email.</p>
       )}
 
       <div className="space-y-2">

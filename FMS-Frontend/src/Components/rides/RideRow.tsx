@@ -73,7 +73,10 @@ export default function RideRow({ direction, trip, outbound, onChanged }: Props)
       >
         {title}
         <StageDots stages={trip.stages} muted={cancelled} />
-        <p className={`min-w-0 flex-1 text-sm ${cancelled ? 'text-slate-500' : 'text-slate-600'}`}>{statusText(trip, outbound)}</p>
+        <p className={`min-w-0 flex-1 text-sm ${cancelled ? 'text-slate-500' : 'text-slate-600'}`}>
+          {statusText(trip, outbound)}
+          {trip.probill && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">Probill {trip.probill}</span>}
+        </p>
         <span className="flex h-7 w-7 shrink-0 items-center justify-center">{trip.status === 'completed' && <Tick />}</span>
       </Link>
       <div className="px-3 pb-3 sm:pb-0">

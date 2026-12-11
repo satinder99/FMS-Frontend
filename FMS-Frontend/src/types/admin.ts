@@ -66,6 +66,8 @@ export interface NewOrganizationPayload {
 
 export interface CreatedOrganization {
   id: number;
+  /** The address this organization's itineraries are emailed to (null until INBOUND_EMAIL_DOMAIN is set on the server) */
+  inboundAddress?: string | null;
   /** How many trip steps were set up */
   stepCount: number;
   name: string;

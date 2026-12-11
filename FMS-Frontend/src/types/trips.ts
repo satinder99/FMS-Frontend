@@ -37,7 +37,7 @@ export type TripStatus = 'assigned' | 'in_progress' | 'completed' | 'cancelled';
 /** outbound = Canada -> US, inbound = US -> Canada. Each is its own ride (a "leg") of one order. */
 export type Direction = 'outbound' | 'inbound';
 
-/** The driver's answer to an order. Steps are hidden from the driver while it is 'pending'. */
+/** The driver's answer to a ride (each ride has its own). Steps are hidden from the driver while it is 'pending'. */
 export type Acceptance = 'pending' | 'accepted' | 'denied';
 
 /** P = Pick-up, B = Border, D = Delivered. disabled = this ride has no such stage (e.g. no border). */
@@ -68,6 +68,46 @@ export interface TripDocument {
   downloadName: string;
 }
 
+/** A stop on an email itinerary (ACQUIRE, HOOK, BORDER CROSSING, DELIVER ...). Times are Eastern. */
+export interface ItineraryStop {
+  type: string;
+  label: string;
+  city: string;
+  state: string;
+  name: string | null;
+  addressLines: string[];
+  milesFromLast: number | null;
+  appointmentLocal: string | null; // "2026-10-20 07:00", Eastern
+}
+
+/** What the itinerary PDF said about one ride. Shown to the driver only after Accept. */
+export interface ItineraryDetails {
+  tripNumber: string;
+  leadDriver: string | null;
+  dispatchedBy: { name: string | null; email: string | null };
+  issuedOn: string | null;
+  totalMiles: number | null;
+  miles: number | null;
+  specialInstructions: string | null;
+  borderCrossing: string | null;
+  probill: string | null;
+  cargo: string | null;
+  freight: string | null;
+  puApptNumber: string | null;
+  consignee: string | null;
+  customsBroker: {
+    name: string;
+    phone: string | null;
+    fax: string | null;
+    email: string | null;
+    borderCrossing: string | null;
+    notes: string | null;
+  } | null;
+  pickupLocal: string | null;
+  deliveryAppointmentLocal: string | null;
+  stops: ItineraryStop[];
+}
+
 export interface Trip {
   id: number;
   reference: string;
@@ -81,6 +121,15 @@ export interface Trip {
   acceptance: Acceptance;
   denyReason: string | null;
   respondedAt: string | null;
+  /** 'email' = created from an itinerary PDF received by email */
+  source: 'manual' | 'email';
+  probill: string | null;
+  externalTripNumber: string | null;
+  /** Delivery appointment from the itinerary (a real moment; show it in Eastern time) */
+  deliveryAppointment: string | null;
+  itinerary: ItineraryDetails | null;
+  /** The email this ride came from (open its PDF from the Emails screen) */
+  inboundEmailId: number | null;
   cancelledAt: string | null;
   cancelledByRole: 'dispatcher' | 'driver' | null;
   cancelReason: string | null;
@@ -103,9 +152,11 @@ export interface Trip {
 export interface ActiveOrder {
   orderId: number;
   reference: string;
+  /** pending = at least one live ride waits for the driver; denied = every ride was declined */
   response: Acceptance;
   denyReason: string | null;
   respondedAt: string | null;
+  source: 'manual' | 'email';
   driver: { id: number; name: string; photoUrl: string | null };
   truckNumber: string;
   trailerNumber: string;

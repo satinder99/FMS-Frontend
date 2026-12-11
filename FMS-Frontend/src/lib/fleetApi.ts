@@ -3,7 +3,7 @@
 // Built on YOUR apiClient(path, options): it attaches the Bearer token and silently
 // refreshes + retries once on ACCESS_TOKEN_EXPIRED. Errors arrive as ApiError
 // (message = the backend's `error` text, code = its `code`).
-import { apiClient, apiDownload, apiUpload } from './apiClient';
+import { apiClient, apiDownload, apiOpen, apiUpload } from './apiClient';
 import type {
   AdminEditRequest,
   AdminUser,
@@ -18,6 +18,7 @@ import type {
   Organization,
   TemplateStepPayload,
 } from '../types/admin';
+import type { EmailDetail, EmailItem, EmailList, EmailSettings } from '../types/email';
 import type { RoleName } from '../types/roles';
 import type {
   ActiveOrder,
@@ -76,6 +77,10 @@ export const adminApi = {
   denyEditRequest: (id: number, note?: string) => send<unknown>('POST', `/api/admin/edit-requests/${id}/deny`, { note }),
   revokeEditWindow: (id: number) => send<unknown>('POST', `/api/admin/edit-requests/${id}/revoke`),
 
+  // Emails sent to an address nobody owns (typos, old addresses, strangers)
+  unmatchedEmails: () =>
+    get<{ items: { id: number; from: string | null; recipient: string; subject: string | null; receivedAt: string; reason: string | null }[] }>('/api/admin/emails/unmatched').then((r) => r.items),
+
   // The steps (checkpoints) an organization wants on every trip
   checkpointPresets: () => get<{ presets: CheckpointPreset[] }>('/api/admin/checkpoint-presets').then((r) => r.presets),
   orgCheckpoints: (orgId: number) =>
@@ -112,9 +117,12 @@ export const driverApi = {
   deleteDocument: (docId: number) => send<{ trip: Trip }>('DELETE', `/api/driver/documents/${docId}`).then((r) => r.trip),
 
   // A new order: the driver answers first. Steps appear only after Accept; Deny removes the ride.
-  acceptOrder: (orderId: number) => send<{ response: 'accepted' }>('POST', `/api/driver/orders/${orderId}/accept`),
-  denyOrder: (orderId: number, reason?: string) =>
-    send<{ response: 'denied' }>('POST', `/api/driver/orders/${orderId}/deny`, { reason }),
+  // Without tripId every ride of the order that is waiting is answered together; with tripId only that ride
+  // (a return ride added later on an order the driver already accepted).
+  acceptOrder: (orderId: number, tripId?: number) =>
+    send<{ response: 'accepted' }>('POST', `/api/driver/orders/${orderId}/accept`, tripId ? { tripId } : {}),
+  denyOrder: (orderId: number, reason?: string, tripId?: number) =>
+    send<{ response: 'denied' }>('POST', `/api/driver/orders/${orderId}/deny`, { reason, ...(tripId ? { tripId } : {}) }),
 };
 
 export const dispatcherApi = {
@@ -161,6 +169,38 @@ export const dispatcherApi = {
   addPayRate: (driverId: number, payload: NewPayRatePayload) =>
     send<{ rate: PayRate }>('POST', `/api/dispatcher/drivers/${driverId}/pay-rates`, payload).then((r) => r.rate),
 };
+
+/**
+ * The Inbox and the email set-up. One shape, two places: a dispatcher uses their own organization
+ * ('/api/dispatcher'), an admin names the organization ('/api/admin/organizations/:orgId').
+ */
+export function createMailApi(base: string) {
+  return {
+    list: (status?: string, page = 1) =>
+      get<EmailList>(`${base}/emails?${new URLSearchParams({ ...(status ? { status } : {}), page: String(page) })}`),
+    attentionCount: () => get<{ attention: number }>(`${base}/emails/count`).then((r) => r.attention),
+    get: (id: number) => get<{ email: EmailDetail }>(`${base}/emails/${id}`).then((r) => r.email),
+    retry: (id: number, standalone = false) =>
+      send<{ email: EmailItem }>('POST', `${base}/emails/${id}/retry`, { standalone }).then((r) => r.email),
+    approve: (id: number) => send<{ email: EmailItem }>('POST', `${base}/emails/${id}/approve`).then((r) => r.email),
+    dismiss: (id: number) => send<{ email: EmailItem }>('POST', `${base}/emails/${id}/dismiss`).then((r) => r.email),
+    openPdf: (id: number) => apiOpen(`${base}/emails/${id}/pdf`),
+    downloadOriginal: (id: number) => apiDownload(`${base}/emails/${id}/original`, `email-${id}.eml`),
+
+    settings: () => get<EmailSettings>(`${base}/email-settings`),
+    addDriverEmail: (email: string, driverId: number) => send<EmailSettings>('POST', `${base}/email-settings/driver-emails`, { email, driverId }),
+    removeDriverEmail: (id: number) => send<EmailSettings>('DELETE', `${base}/email-settings/driver-emails/${id}`),
+    // admin only
+    updateAddress: (body: { enabled?: boolean; regenerate?: boolean; address?: string }) =>
+      send<EmailSettings>('PUT', `${base}/email-settings/address`, body),
+    addSender: (email: string, dispatcherUserId: number, note?: string) =>
+      send<EmailSettings>('POST', `${base}/email-settings/senders`, { email, dispatcherUserId, note }),
+    removeSender: (id: number) => send<EmailSettings>('DELETE', `${base}/email-settings/senders/${id}`),
+  };
+}
+export type MailApi = ReturnType<typeof createMailApi>;
+export const dispatcherMail = createMailApi('/api/dispatcher');
+export const adminMail = (orgId: number) => createMailApi(`/api/admin/organizations/${orgId}`);
 
 // Online-now row (dispatchers and drivers). The GET is also the heartbeat.
 export const presenceApi = {

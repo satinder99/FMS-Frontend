@@ -150,6 +150,12 @@ export default function AdminNewOrganizationPage() {
             <div><dt className="text-slate-600">Plan</dt><dd className="font-medium capitalize">{created.subscriptionPlan}</dd></div>
             <div><dt className="text-slate-600">Trip steps</dt><dd className="font-medium">{created.stepCount}</dd></div>
             <div><dt className="text-slate-600">Timezone</dt><dd className="font-medium">{created.timezone}</dd></div>
+            <div className="col-span-2">
+              <dt className="text-slate-600">Address for itineraries sent by email</dt>
+              <dd className="break-all font-medium">
+                {created.inboundAddress ?? 'Not created yet: set INBOUND_EMAIL_DOMAIN on the server, then use “Email set-up” on the organization page.'}
+              </dd>
+            </div>
             {created.trialEndsAt && (
               <div>
                 <dt className="text-slate-600">Trial ends</dt>
@@ -160,7 +166,9 @@ export default function AdminNewOrganizationPage() {
         </div>
         <p className="text-sm text-slate-600">
           Next: give people access to it. Open <Link to="/admin/pending" className="text-sky-700 underline">New signups</Link> and
-          assign a dispatcher or driver role with this organization.
+          assign a dispatcher or driver role with this organization. Then open{' '}
+          <Link to={`/admin/organizations/${created.id}/email-setup`} className="text-sky-700 underline">Email set-up</Link> to connect
+          the outside dispatcher and driver email addresses.
         </p>
         <div className="flex flex-wrap gap-3">
           <button type="button" onClick={startAnother} className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">

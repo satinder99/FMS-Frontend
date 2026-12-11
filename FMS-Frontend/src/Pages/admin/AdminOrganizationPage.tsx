@@ -1,13 +1,13 @@
 // [FRONTEND · React] src/pages/admin/AdminOrganizationPage.tsx
 // One organization: its dispatchers and drivers (filterable), and for each person the trips they handle.
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import AsyncState from '../../components/common/AsyncState';
 import Avatar from '../../components/common/Avatar';
 import OrgCheckpointsPanel from '../../components/admin/OrgCheckpointsPanel';
 import OrgUserTrips from '../../components/admin/OrgUserTrips';
 import { useApiData } from '../../hooks/useApiData';
-import { adminApi } from '../../lib/fleetApi';
+import { adminApi, adminMail } from '../../lib/fleetApi';
 import { formatDateTime, formatMinutesLeft } from '../../lib/format';
 
 type RoleFilter = 'all' | 'dispatcher' | 'driver';
@@ -26,6 +26,10 @@ export default function AdminOrganizationPage() {
   const fetcher = useCallback(() => adminApi.orgDetail(id, filter === 'all' ? undefined : filter), [id, filter]);
   const { data, error, loading, reload } = useApiData(fetcher, 30_000);
 
+  const mail = useMemo(() => adminMail(id), [id]);
+  const waitingFetcher = useCallback(() => mail.attentionCount(), [mail]);
+  const { data: emailsWaiting } = useApiData(waitingFetcher, 60_000);
+
   const org = data?.organization;
   const users = data?.users ?? [];
 
@@ -35,7 +39,17 @@ export default function AdminOrganizationPage() {
         <Link to="/admin" className="text-sm text-sky-700 underline-offset-2 hover:underline">← All organizations</Link>
         {org && (
           <>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight">{org.name}</h1>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1>
+              <div className="flex gap-2">
+                <Link to={`/admin/organizations/${id}/emails`} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                  Emails{emailsWaiting ? ` (${emailsWaiting} waiting)` : ''}
+                </Link>
+                <Link to={`/admin/organizations/${id}/email-setup`} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                  Email set-up
+                </Link>
+              </div>
+            </div>
             <p className="text-sm text-slate-600">
               {org.shortName} · <span className="capitalize">{org.orgType}</span> · {org.subscriptionPlan} plan ({org.status}) ·{' '}
               {[org.city, org.stateProvince, org.country].filter(Boolean).join(', ') || 'no address'} · timezone {org.timezone} ·

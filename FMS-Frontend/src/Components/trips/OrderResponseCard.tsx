@@ -4,16 +4,22 @@
 import { useState } from 'react';
 import { driverApi, errorMessage } from '../../lib/fleetApi';
 import { formatDateTime } from '../../lib/format';
+import { DIRECTION_LABEL } from '../../lib/rides';
 import type { Trip } from '../../types/trips';
 import TripMeta from './TripMeta';
 
 interface Props {
   /** The rides of ONE order that are waiting for an answer (an outbound ride, an inbound ride, or both) */
   trips: Trip[];
+  /**
+   * true = the driver already accepted other rides of this order, and this one was ADDED later (a return ride, or the
+   * replacement of a cancelled one). It is answered on its own: Deny cancels only this ride.
+   */
+  addedLater?: boolean;
   onAnswered: () => void | Promise<void>;
 }
 
-export default function OrderResponseCard({ trips, onAnswered }: Props) {
+export default function OrderResponseCard({ trips, addedLater = false, onAnswered }: Props) {
   const orderId = trips[0].orderId;
   const [denying, setDenying] = useState(false);
   const [reason, setReason] = useState('');
@@ -24,8 +30,9 @@ export default function OrderResponseCard({ trips, onAnswered }: Props) {
     setBusy(kind);
     setError(null);
     try {
-      if (kind === 'accept') await driverApi.acceptOrder(orderId);
-      else await driverApi.denyOrder(orderId, reason.trim() || undefined);
+      const only = addedLater ? trips[0].id : undefined;
+      if (kind === 'accept') await driverApi.acceptOrder(orderId, only);
+      else await driverApi.denyOrder(orderId, reason.trim() || undefined, only);
       await onAnswered();
     } catch (err) {
       setError(errorMessage(err));
@@ -35,8 +42,14 @@ export default function OrderResponseCard({ trips, onAnswered }: Props) {
 
   return (
     <section aria-label="New ride waiting for your answer" className="rounded-xl border-2 border-amber-300 bg-amber-50/40 p-5 shadow-sm">
-      <h2 className="mb-1 text-lg font-semibold">New ride for you</h2>
-      <p className="mb-4 text-sm text-slate-600">Accept to see the steps. If you deny it, it disappears and your dispatcher is told.</p>
+      <h2 className="mb-1 text-lg font-semibold">
+        {addedLater ? `A ${DIRECTION_LABEL[trips[0].direction].toLowerCase()} ride was added to your order` : 'New ride for you'}
+      </h2>
+      <p className="mb-4 text-sm text-slate-600">
+        {addedLater
+          ? 'Accept to see its steps under the same order. If you deny it, only this ride is removed; the rest of your order stays.'
+          : 'Accept to see the steps. If you deny it, it disappears and your dispatcher is told.'}
+      </p>
 
       <div className="space-y-4">
         {trips.map((trip) => (
